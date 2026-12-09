@@ -1,0 +1,1 @@
+{"dependencies":{"bcryptjs":"^2.4.3","express":"^4.19.2","express-session":"^1.18.0","pg":"^8.12.0"},"description":"CRM de Vendas completo com banco de dados PostgreSQL para o Render","engines":{"node":">=18"},"main":"server.js","name":"crm-completo-render","scripts":{"start":"node server.js"},"version":"1.0.0"}

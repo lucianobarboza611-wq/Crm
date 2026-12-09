@@ -33,7 +33,7 @@ if (DATABASE_URL) {
 const mem = {
   users: [], clientes: [], oportunidades: [], contadores: [], links: [],
   produtos: [], tarefas: [], visitas: [], metas: [],
-  seq: { clientes: 1, oportunidades: 1, contadores: 1, produtos: 1, tarefas: 1, visitas: 1, metas: 1 }
+  seq: { users: 2, clientes: 1, oportunidades: 1, contadores: 1, produtos: 1, tarefas: 1, visitas: 1, metas: 1 }
 };
 function memNext(table) { return mem.seq[table]++; }
 function nowISO() { return new Date().toISOString(); }
@@ -133,6 +133,22 @@ const store = {
   async getUser(username) {
     if (usePg) { const r = await pool.query('SELECT * FROM users WHERE username=$1', [username]); return r.rows[0] || null; }
     return mem.users.find(u => u.username === username) || null;
+  },
+  async listUsers() {
+    if (usePg) { const r = await pool.query('SELECT id, username, criado_em FROM users ORDER BY username'); return r.rows; }
+    return mem.users.map(u => ({ id: u.id, username: u.username, criado_em: u.criado_em }));
+  },
+  async addUser(username, senha) {
+    const hash = bcrypt.hashSync(senha, 10);
+    if (usePg) { const r = await pool.query('INSERT INTO users (username, senha_hash) VALUES ($1,$2) RETURNING id, username', [username, hash]); return r.rows[0]; }
+    if (mem.users.find(u => u.username === username)) return null;
+    const row = { id: memNext('users'), username, senha_hash: hash, criado_em: nowISO() };
+    mem.users.push(row); return row;
+  },
+  async changePassword(userId, senha) {
+    const hash = bcrypt.hashSync(senha, 10);
+    if (usePg) { await pool.query('UPDATE users SET senha_hash=$1 WHERE id=$2', [hash, userId]); return true; }
+    const u = mem.users.find(x => x.id === Number(userId)); if (!u) return false; u.senha_hash = hash; return true;
   },
   async listClientes() {
     if (usePg) { const r = await pool.query('SELECT * FROM clientes ORDER BY nome'); return r.rows; }
@@ -324,25 +340,26 @@ a:hover{text-decoration:underline}
 .col h3{font-size:13px;margin:2px 0 12px;color:var(--teal);text-transform:uppercase;letter-spacing:.06em}
 .card{background:var(--card2);border:1px solid var(--line);border-radius:14px;padding:12px;margin-bottom:10px;font-size:14px;line-height:1.5}
 .card select,.card button{margin-top:8px}
-.nav{position:fixed;left:0;right:0;bottom:0;background:rgba(11,18,32,.96);backdrop-filter:blur(8px);border-top:1px solid var(--line2);display:flex;justify-content:space-around;padding:10px 4px calc(10px + env(safe-area-inset-bottom));font-size:11px;color:var(--muted);overflow-x:auto;box-shadow:0 -8px 24px rgba(2,6,23,.4);z-index:10}
-.nav a{color:var(--muted);text-decoration:none;text-align:center;padding:2px 8px;flex:0 0 auto;border-radius:10px}
-.nav a:hover{color:#e2e8f0;text-decoration:none}
-.nav a.ativo{color:var(--teal);font-weight:700}
-.nav b{display:block;text-align:center;font-size:21px;line-height:1.2}
+.nav{position:fixed;left:0;right:0;bottom:0;background:rgba(11,18,32,.97);backdrop-filter:blur(10px);border-top:1px solid var(--line);display:flex;justify-content:space-around;padding:12px 4px calc(12px + env(safe-area-inset-bottom));font-size:12px;font-weight:600;color:var(--muted);overflow-x:auto;box-shadow:0 -8px 24px rgba(2,6,23,.45);z-index:10}
+.nav a{color:#cbd5e1;text-decoration:none;text-align:center;padding:6px 10px;flex:0 0 auto;border-radius:14px;min-width:56px}
+.nav a:hover{color:#fff;text-decoration:none;background:#1e293b}
+.nav a.ativo{color:var(--teal);font-weight:800;background:rgba(45,212,191,.12)}
+.nav b{display:block;text-align:center;font-size:26px;line-height:1.25;filter:drop-shadow(0 2px 4px rgba(0,0,0,.4))}
 .sair{color:var(--muted);font-size:13px}
 .sair a{font-weight:700}
 @media(max-width:900px){.funil{grid-template-columns:1fr 1fr}.grid{grid-template-columns:1fr}h1{font-size:29px}body{padding:20px 14px 120px}}
-@media(max-width:560px){.funil{grid-template-columns:1fr}.kpi .num{font-size:28px}.nav{font-size:10px}.nav b{font-size:19px}}`;
+@media(max-width:560px){.funil{grid-template-columns:1fr}.kpi .num{font-size:28px}.nav{font-size:11px}.nav b{font-size:24px}}`;
 const nav = (ativo, usuario) => `<div class="nav">
-<a href="/dashboard" class="${ativo === 'dash' ? 'ativo' : ''}"><b>▦</b>Dashboard</a>
-<a href="/funil" class="${ativo === 'funil' ? 'ativo' : ''}"><b>◧</b>Funil</a>
+<a href="/dashboard" class="${ativo === 'dash' ? 'ativo' : ''}"><b>📊</b>Dashboard</a>
+<a href="/funil" class="${ativo === 'funil' ? 'ativo' : ''}"><b>🎯</b>Funil</a>
 <a href="/clientes" class="${ativo === 'clientes' ? 'ativo' : ''}"><b>👥</b>Clientes</a>
-<a href="/contadores" class="${ativo === 'contadores' ? 'ativo' : ''}"><b>▤</b>Contadores</a>
-<a href="/produtos" class="${ativo === 'produtos' ? 'ativo' : ''}"><b>▣</b>Produtos</a>
-<a href="/tarefas" class="${ativo === 'tarefas' ? 'ativo' : ''}"><b>✓</b>Tarefas</a>
-<a href="/agenda" class="${ativo === 'agenda' ? 'ativo' : ''}"><b>▦</b>Agenda</a>
-<a href="/mensagens" class="${ativo === 'mensagens' ? 'ativo' : ''}"><b>✉</b>Mensagens</a>
-<a href="/metas" class="${ativo === 'metas' ? 'ativo' : ''}"><b>◎</b>Metas</a>
+<a href="/contadores" class="${ativo === 'contadores' ? 'ativo' : ''}"><b>🧾</b>Contadores</a>
+<a href="/produtos" class="${ativo === 'produtos' ? 'ativo' : ''}"><b>📦</b>Produtos</a>
+<a href="/tarefas" class="${ativo === 'tarefas' ? 'ativo' : ''}"><b>✅</b>Tarefas</a>
+<a href="/agenda" class="${ativo === 'agenda' ? 'ativo' : ''}"><b>📅</b>Agenda</a>
+<a href="/mensagens" class="${ativo === 'mensagens' ? 'ativo' : ''}"><b>💬</b>Mensagens</a>
+<a href="/usuarios" class="${ativo === 'usuarios' ? 'ativo' : '' }"><b>🔐</b>Usuários</a>
+<a href="/metas" class="${ativo === 'metas' ? 'ativo' : ''}"><b>🏆</b>Metas</a>
 </div>`;
 const page = (ativo, body, usuario, showNav=true) => `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>CRM de Vendas</title><style>${css}</style></head><body>${body}${showNav ? nav(ativo, usuario) : ''}</body></html>`;
 const loginPage = (erro) => page('', `<div style="max-width:340px;margin:60px auto"><div class="top">CRM DE VENDAS</div><h1>Entrar</h1>${erro ? `<p style="color:#f87171">${esc(erro)}</p>` : ''}<form method="POST" action="/login"><input name="usuario" placeholder="Usuário" required><input name="senha" type="password" placeholder="Senha" required><button>Entrar</button></form></div>`, null, false);
@@ -411,6 +428,31 @@ app.post('/login', async (req, res) => {
   res.send(loginPage('Usuário ou senha errados.'));
 });
 app.get('/sair', (req, res) => { req.session.destroy(() => res.redirect('/')); });
+
+// ---------- Usuários: alterar senha e cadastrar usuário ----------
+app.get('/usuarios', auth, async (req, res) => {
+  const users = await store.listUsers();
+  const msg = req.query.msg ? `<p style="color:#2dd4bf">${esc(req.query.msg)}</p>` : '';
+  const err = req.query.err ? `<p style="color:#f87171">${esc(req.query.err)}</p>` : '';
+  res.send(page('usuarios', `<h1>Usuários</h1><p class="sub">Login do CRM — alterar senha e cadastrar usuário</p>${msg}${err}
+<div class="box"><h2>Usuários cadastrados</h2><p>${users.map(u => esc(u.username)).join('<br>') || 'Nenhum usuário.'}</p></div>
+<div class="box"><h2>Alterar minha senha</h2><form method="POST" action="/usuarios/senha"><input name="senha_atual" type="password" placeholder="Senha atual" required><input name="senha_nova" type="password" placeholder="Nova senha" required><input name="senha_nova2" type="password" placeholder="Repita a nova senha" required><button>Alterar senha</button></form></div>
+<div class="box"><h2>Cadastrar novo usuário</h2><form method="POST" action="/usuarios/novo"><input name="usuario" placeholder="Usuário (ex.: alessandro)" required><input name="senha" type="password" placeholder="Senha" required><button>Cadastrar usuário</button></form></div>`, req.session.username));
+});
+app.post('/usuarios/novo', auth, async (req, res) => {
+  const usuario = (req.body.usuario || '').trim();
+  if (!usuario || !req.body.senha) return res.redirect('/usuarios?err=' + encodeURIComponent('Informe usuário e senha.'));
+  const row = await store.addUser(usuario, req.body.senha);
+  if (!row) return res.redirect('/usuarios?err=' + encodeURIComponent('Esse usuário já existe.'));
+  res.redirect('/usuarios?msg=' + encodeURIComponent('Usuário ' + usuario + ' cadastrado.'));
+});
+app.post('/usuarios/senha', auth, async (req, res) => {
+  const user = await store.getUser(req.session.username);
+  if (!user || !bcrypt.compareSync(req.body.senha_atual || '', user.senha_hash)) return res.redirect('/usuarios?err=' + encodeURIComponent('Senha atual incorreta.'));
+  if (!req.body.senha_nova || req.body.senha_nova !== req.body.senha_nova2) return res.redirect('/usuarios?err=' + encodeURIComponent('A nova senha e a repetição não conferem.'));
+  await store.changePassword(user.id, req.body.senha_nova);
+  res.redirect('/usuarios?msg=' + encodeURIComponent('Senha alterada.'));
+});
 
 // ---------- Dashboard ----------
 app.get('/dashboard', auth, async (req, res) => {

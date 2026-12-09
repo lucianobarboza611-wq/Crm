@@ -1,1 +1,0 @@
-{"dependencies":{"express":"^4.19.2"},"description":"CRM de Vendas - primeira tela (Dashboard) para o Render","engines":{"node":">=18"},"main":"server.js","name":"crm-primeira-tela","scripts":{"start":"node server.js"},"version":"1.0.0"}

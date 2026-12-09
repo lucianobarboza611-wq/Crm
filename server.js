@@ -335,6 +335,16 @@ a:hover{text-decoration:underline}
 .badge.gray{background:#334155;color:#fff}
 .bar{height:12px;background:#1e293b;border-radius:999px;overflow:hidden;margin:10px 0}
 .bar i{display:block;height:100%;background:linear-gradient(90deg,#5eead4,#2dd4bf);border-radius:999px}
+.cal-semana,.calendario{display:grid;grid-template-columns:repeat(7,1fr);gap:6px}
+.cal-semana span{text-align:center;font-size:12px;color:var(--muted);font-weight:700;padding:6px 0}
+.cal-dia{display:block;background:#0f172a;border:1px solid var(--line);border-radius:12px;padding:8px;min-height:64px;color:var(--text);text-decoration:none;font-size:13px;overflow:hidden}
+.cal-dia:hover{border-color:var(--teal);text-decoration:none}
+.cal-dia b{display:block;font-size:15px;margin-bottom:4px}
+.cal-dia span{display:block;font-size:11px;color:var(--teal);line-height:1.4;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cal-dia.vazio{background:transparent;border-color:transparent}
+.cal-dia.hoje{border-color:var(--teal);box-shadow:0 0 0 2px rgba(45,212,191,.3)}
+.cal-dia.tem-visita{background:#12312e}
+@media(max-width:560px){.cal-dia{min-height:52px;padding:6px}.cal-dia span{font-size:10px}}
 .funil{display:grid;grid-template-columns:repeat(6,1fr);gap:12px;margin-top:16px}
 .col{background:linear-gradient(180deg,#131f3a,#111c33);border:1px solid var(--line);border-radius:18px;padding:12px;min-height:140px;box-shadow:var(--shadow)}
 .col h3{font-size:13px;margin:2px 0 12px;color:var(--teal);text-transform:uppercase;letter-spacing:.06em}
@@ -680,12 +690,36 @@ app.get('/agenda', auth, async (req, res) => {
   const visitas = await store.listVisitas();
   const clientes = await store.listClientes();
   const rota = visitas.filter(v => v.status === 'Agendada' && v.endereco).map(v => encodeURIComponent(v.endereco)).join('/');
+  // Calendário do mês (igual ao CRM do Muse)
+  const hoje = new Date();
+  const [ano, mes] = (req.query.mes || `${hoje.getFullYear()}-${String(hoje.getMonth() + 1).padStart(2, '0')}`).split('-').map(Number);
+  const mesNome = new Date(ano, mes - 1, 1).toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' });
+  const prev = new Date(ano, mes - 2, 1), next = new Date(ano, mes, 1);
+  const fmt = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+  const diasNoMes = new Date(ano, mes, 0).getDate();
+  const primeiroDia = new Date(ano, mes - 1, 1).getDay();
+  const porDia = {};
+  visitas.forEach(v => { if (v.data) { (porDia[v.data] = porDia[v.data] || []).push(v); } });
+  let celulas = '';
+  for (let i = 0; i < primeiroDia; i++) celulas += '<div class="cal-dia vazio"></div>';
+  for (let d = 1; d <= diasNoMes; d++) {
+    const dataStr = `${ano}-${String(mes).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+    const vs = porDia[dataStr] || [];
+    const ehHoje = dataStr === fmt(hoje);
+    celulas += `<a href="/agenda?mes=${ano}-${String(mes).padStart(2, '0')}&dia=${dataStr}" class="cal-dia${ehHoje ? ' hoje' : ''}${vs.length ? ' tem-visita' : ''}"><b>${d}</b>${vs.map(v => `<span>${esc(v.hora || '')} ${esc(v.cliente)}</span>`).join('')}</a>`;
+  }
+  const diaSel = req.query.dia || null;
+  const visitasDia = diaSel ? visitas.filter(v => v.data === diaSel) : visitas;
+  const tituloDia = diaSel ? `Visitas de ${diaSel.split('-').reverse().join('/')}` : 'Todas as visitas';
   res.send(page('agenda', `<h1>Agenda — visitas e rotas</h1><p class="sub">${visitas.filter(v => v.status === 'Agendada').length} visitas agendadas</p>
 ${rota ? `<p><a target="_blank" href="https://www.google.com/maps/dir/${rota}">Rota do dia no Maps →</a></p>` : ''}
-<div class="box">${visitas.map(v => `<p><b>${esc(v.cliente)}</b> — ${esc(v.data || '')} ${esc(v.hora || '')} (${v.duracao || 60} min) • ${esc(v.status)}${v.motivo ? ' — ' + esc(v.motivo) : ''}<br><small>${esc(v.endereco || '')}</small><br>
-${v.endereco ? `<a target="_blank" href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(v.endereco)}">Ver no mapa</a> • <a target="_blank" href="https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(v.endereco)}">Traçar rota</a><br>` : ''}
+<div class="box"><h2 style="text-transform:capitalize">${mesNome}</h2><p><a href="/agenda?mes=${fmt(prev)}">← Mês anterior</a> • <a href="/agenda">Hoje</a> • <a href="/agenda?mes=${fmt(next)}">Próximo mês →</a></p>
+<div class="cal-semana"><span>Dom</span><span>Seg</span><span>Ter</span><span>Qua</span><span>Qui</span><span>Sex</span><span>Sáb</span></div>
+<div class="calendario">${celulas}</div><p style="color:var(--muted);font-size:14px">Toque num dia para ver só as visitas dele.</p></div>
+<div class="box"><h2>${tituloDia}</h2>${visitasDia.map(v => { const cli = clientes.find(c => c.nome === v.cliente); return `<p><b>${esc(v.cliente)}</b> — ${esc(v.data || '')} ${esc(v.hora || '')} (${v.duracao || 60} min) • ${esc(v.status)}${v.motivo ? ' — ' + esc(v.motivo) : ''}<br><small>${esc(v.endereco || '')}</small><br>
+<div class="cliente-acoes">${v.endereco ? `<a target="_blank" href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(v.endereco)}">Ver no mapa</a><a target="_blank" href="https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(v.endereco)}">Traçar rota</a>` : ''}${cli ? whatsLink(cli) : ''}</div>
 <form method="POST" action="/agenda/${v.id}/realizada" style="display:inline"><button class="inline">Realizada</button></form>
-<form method="POST" action="/agenda/${v.id}/falhou" style="display:inline"><select name="motivo" style="width:auto;display:inline-block"><option>Cliente não estava</option><option>Local fechado</option><option>Precisou reagendar</option><option>Cliente cancelou</option><option>Endereço não localizado</option><option>Outro</option></select><button class="inline sec">Não deu certo</button></form></p>`).join('') || '<p>Nenhuma visita agendada.</p>'}</div>
+<form method="POST" action="/agenda/${v.id}/falhou" style="display:inline"><select name="motivo" style="width:auto;display:inline-block"><option>Cliente não estava</option><option>Local fechado</option><option>Precisou reagendar</option><option>Cliente cancelou</option><option>Endereço não localizado</option><option>Outro</option></select><button class="inline sec">Não deu certo</button></form></p>`; }).join('') || '<p>Nenhuma visita agendada.</p>'}</div>
 <div class="box"><h2>Agendar visita / rota</h2><form method="POST" action="/agenda/nova">
 <select name="cliente">${clientes.map(c => `<option>${esc(c.nome)}</option>`).join('')}</select>
 <input name="data" type="date" required><input name="hora" type="time" value="09:00">

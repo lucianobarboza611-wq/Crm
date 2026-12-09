@@ -283,16 +283,19 @@ h1{font-size:34px;line-height:1.08;margin:10px 0 6px;letter-spacing:-.02em;font-
 .box h2 a{font-size:14px;font-weight:700}
 .box p{color:var(--muted2);line-height:1.55;margin:8px 0}
 .box small{color:var(--muted)}
-/* --- Clientes: mais respiro --- */
-.clientes-lista{margin-top:18px}
-.clientes-lista table{min-width:0}
-.clientes-lista th,.clientes-lista td{padding:20px 14px;line-height:1.7}
-.clientes-lista td b{display:block;margin-bottom:8px;font-size:16px;line-height:1.3}
-.clientes-lista td small{display:block;line-height:1.85}
-.clientes-lista td a{display:inline-block;margin:5px 10px 5px 0}
-.clientes-lista tr+tr td{border-top:1px solid var(--line2)}
+/* --- Clientes: cartões com respiro --- */
+.clientes-lista{display:flex;flex-direction:column;gap:16px;margin-top:18px}
+.cliente-card{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:20px 22px}
+.cliente-top{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
+.cliente-top b{font-size:19px;line-height:1.3}
+.cliente-cidade{margin-top:10px;font-size:16px;font-weight:600}
+.cliente-dados{margin-top:10px;color:var(--muted);line-height:1.8;word-break:break-word}
+.cliente-dados .nowrap{white-space:nowrap}
+.cliente-acoes{display:flex;flex-wrap:wrap;gap:10px;margin-top:16px}
+.cliente-acoes a{display:inline-block;background:#0f172a;border:1px solid var(--line);border-radius:999px;padding:10px 16px;color:var(--teal);text-decoration:none;white-space:nowrap}
+.cliente-contador{margin-top:12px;color:var(--muted);font-size:14px}
 .clientes-cadastro{margin-top:30px;padding:24px}
-.clientes-cadastro h2{margin-bottom:14px}
+.clientes-cadastro summary{cursor:pointer;font-size:20px;list-style:none}.clientes-cadastro summary::-webkit-details-marker{display:none}.clientes-cadastro[open ] summary{margin-bottom:14px}.clientes-cadastro h2{margin-bottom:14px}
 .clientes-cadastro input,.clientes-cadastro select,.clientes-cadastro button{margin-top:14px}
 .clientes-cadastro #resultado p{margin:14px 0;line-height:1.8}
 @media(max-width:560px){.clientes-lista th,.clientes-lista td{padding:16px 10px}}
@@ -433,6 +436,7 @@ app.get('/dashboard', auth, async (req, res) => {
 <div class="kpi teal"><div class="label">↗ Vendas ganhas</div><div class="num">${brl(ganhoValor)}</div><div class="desc">${ganhas.length} fechadas • Comissão do vendedor: ${brl(comissaoTotal)}</div></div>
 <div class="kpi"><div class="label">Clientes / oportunidades</div><div class="num">${clientes.length}</div><div class="desc">${ops.length} oportunidades • ${clientes.length ? Math.round(ganhas.length / clientes.length * 100) : 0}% conversão</div></div>
 </div>
+<div class="box"><h2>🗄️ Banco de dados</h2><p>${usePg ? '<b>PostgreSQL conectado ✓</b><br>Seus dados estão salvos no banco e não somem quando o Render dorme.' : '<b>Sem banco de dados — modo memória</b><br>Os dados somem quando o servidor reinicia.<br>Para ter o banco no Render: crie um PostgreSQL no Render (New → PostgreSQL, plano free) e coloque a Internal Database URL dele na variável <b>DATABASE_URL</b> do serviço web, depois faça o deploy de novo. Ou apague o serviço e suba pelo Blueprint com o render.yaml, que já cria o banco sozinho.'}</p><a href="https://dashboard.render.com" target="_blank" style="color:#2dd4bf">Abrir o Render →</a></div>
 <div class="box"><h2>◎ Metas para bater <a href="/metas" style="float:right;font-size:14px">Ver metas →</a></h2><p>${metasHtml}</p></div>
 <div class="box"><h2>Prospecção — clientes por etapa <a href="/funil" style="float:right;font-size:14px">Ver funil →</a></h2><p>${esc(porEtapa)}</p><p>${abertas.map(o => `${esc(o.etapa)}: ${esc(o.titulo)} — ${brl(totalContrato(o))}`).join('<br>') || 'Nenhuma oportunidade aberta.'}</p></div>`, req.session.username));
 });
@@ -500,12 +504,12 @@ app.get('/clientes', auth, async (req, res) => {
   const rows = [];
   for (const c of clientes) {
     const links = await store.linksCliente(c.id);
-    rows.push(`<tr><td><b>${esc(c.nome)}</b><br><small>${esc(c.razao_social || '')} • ${esc(c.cnpj || '')}<br>${esc(c.cnae || '')}<br>${esc(c.endereco || '')}</small></td><td>${esc(c.cidade || '')}${c.uf ? '/' + esc(c.uf) : ''}<br>${mapaLinks(c)}</td><td>${esc(c.status || '')}</td><td>${whatsLink(c)}${links.length ? '<br><small>Contador: ' + links.map(k => esc(k.escritorio || k.nome)).join(', ') + '</small>' : ''}</td></tr>`);
+    rows.push(`<div class="cliente-card"><div class="cliente-top"><b>${esc(c.nome)}</b><span class="badge">${esc(c.status || '')}</span></div><div class="cliente-cidade">${esc(c.cidade || '')}${c.uf ? '/' + esc(c.uf) : ''}</div><div class="cliente-dados">${esc(c.razao_social || '')}<br><span class="nowrap">${esc(c.cnpj || '')}</span>${c.cnae ? `<br>${esc(c.cnae)}` : ''}${c.endereco ? `<br>${esc(c.endereco)}` : ''}</div><div class="cliente-acoes">${mapaLinks(c)}${whatsLink(c)}</div>${links.length ? `<div class="cliente-contador">Contador: ${links.map(k => esc(k.escritorio || k.nome)).join(', ')}</div>` : ''}</div>`);
   }
   res.send(page('clientes', `<h1>Clientes</h1><p class="sub">${clientes.length} clientes</p>
-<div class="box clientes-lista"><table><tr><th>Cliente</th><th>Cidade / Mapa</th><th>Status</th><th>Contato</th></tr>${rows.join('')}</table></div>
-<div class="box clientes-cadastro"><h2>Cadastrar novo cliente</h2><p>Digite o CNPJ e toque em “Consultar CNPJ” — o cadastro vem completo sozinho (razão social, nome fantasia, situação, porte, CNAE, endereço, CEP, telefone, e-mail). Depois é só tocar em “Cadastrar cliente”.</p>
-<input id="cnpj" placeholder="CNPJ (só números)" inputmode="numeric"><button type="button" class="sec" onclick="buscarCnpj()">Consultar CNPJ</button><div id="resultado"></div>
+<div class="clientes-lista">${rows.join('')}</div>
+<details class="box clientes-cadastro"><summary><b>Cadastrar novo cliente</b> <span style="color:var(--muted)">— tocar para abrir</span></summary><p>Digite o CNPJ (com ou sem traços e pontos) e toque em “Consultar CNPJ” — o cadastro vem completo sozinho (razão social, nome fantasia, situação, porte, CNAE, endereço, CEP, telefone, e-mail). Depois é só tocar em “Cadastrar cliente”.</p>
+<input id="cnpj" placeholder="CNPJ — ex.: 34.142.195/0001-26" inputmode="numeric"><button type="button" class="sec" onclick="buscarCnpj()">Consultar CNPJ</button><div id="resultado"></div>
 <form method="POST" action="/clientes/novo" id="formCliente">
 <input id="nome" name="nome" placeholder="Nome / razão social" required>
 <input id="nome_fantasia" name="nome_fantasia" placeholder="Nome fantasia">
@@ -526,6 +530,8 @@ app.get('/clientes', auth, async (req, res) => {
 <select name="contador_id"><option value="">Contador parceiro (opcional)</option>${contadores.map(k => `<option value="${k.id}">${esc(k.escritorio || k.nome)}</option>`).join('')}</select>
 <button>Cadastrar cliente</button></form>
 <script>
+function formatarCnpj(v){v=v.replace(/\D/g,'').slice(0,14);return v.replace(/^(\d{2})(\d)/,'$1.$2').replace(/^(\d{2}\.\d{3})(\d)/,'$1.$2').replace(/^(\d{2}\.\d{3}\.\d{3})(\d)/,'$1/$2').replace(/^(\d{2}\.\d{3}\.\d{3}\/\d{4})(\d)/,'$1-$2');}
+['cnpj','cnpjField'].forEach(id=>{const e=document.getElementById(id);if(e)e.addEventListener('input',()=>{e.value=formatarCnpj(e.value);});});
 async function buscarCnpj(){
   const v=document.getElementById('cnpj').value.replace(/\\D/g,'');
   const el=document.getElementById('resultado');
@@ -542,7 +548,7 @@ async function buscarCnpj(){
     el.innerHTML='<p><b>'+(d.razao_social||d.nome||'')+'</b><br>Nome fantasia: '+(d.nome_fantasia||'-')+'<br>CNPJ: '+(d.cnpj||'')+'<br>Situação: '+(d.situacao||'-')+'<br>Porte: '+(d.porte||'-')+'<br>CNAE: '+(d.cnae||'-')+'<br>CNAEs secundários: '+(d.cnae_secundarios||'-')+'<br>Endereço: '+(d.endereco||'-')+'<br>CEP: '+(d.cep||'-')+'<br>Telefone: '+(d.telefone||'-')+'<br>E-mail: '+(d.email||'-')+'<br>Início das atividades: '+(d.data_inicio||'-')+'</p>';
   }catch(e){el.innerHTML='<p>Não consegui consultar o CNPJ agora.</p>'}
 }
-</script></div>`, req.session.username));
+</script></details>`, req.session.username));
 });
 app.post('/clientes/novo', auth, async (req, res) => {
   const row = await store.addCliente({
@@ -595,7 +601,7 @@ async function buscarCnpj2(){
     el.innerHTML='<p><b>'+(d.razao_social||'')+'</b><br>'+(d.endereco||'')+'<br>'+(d.cidade||'')+(d.uf?' / '+d.uf:'')+'</p>';
   }catch(e){el.innerHTML='<p>Não consegui consultar o CNPJ agora.</p>'}
 }
-</script></div>`, req.session.username));
+</script></details>`, req.session.username));
 });
 app.post('/contadores/novo', auth, async (req, res) => {
   const row = await store.addContador({ nome: req.body.nome, escritorio: req.body.escritorio, cnpj: req.body.cnpj, telefone: req.body.telefone, whatsapp: soDigitos(req.body.telefone), email: req.body.email, cidade: req.body.cidade, uf: req.body.uf, endereco: req.body.endereco });
